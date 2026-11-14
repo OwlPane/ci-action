@@ -31,7 +31,10 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          ver="${INPUT_VERSION:-$(npm view @owlpane/cli version)}"
+          ver="${INPUT_VERSION:-$(npm view @owlpane/cli version 2>/dev/null || true)}"
+          if [[ -z "$ver" ]] || ! npm view "@owlpane/cli@${ver}" version >/dev/null 2>&1; then
+            echo "::notice::@owlpane/cli${ver:+@$ver} is not on npm yet"; exit 0
+          fi
           if [[ ! "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::not a release version: $ver"; exit 1; fi
           if git rev-parse -q --verify "refs/tags/v${ver}" >/dev/null; then echo "v${ver} already released"; exit 0; fi
           pkg="$RUNNER_TEMP/pkg"; mkdir -p "$pkg"
