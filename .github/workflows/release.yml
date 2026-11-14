@@ -36,7 +36,16 @@ jobs:
             echo "::notice::@owlpane/cli${ver:+@$ver} is not on npm yet"; exit 0
           fi
           if [[ ! "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::not a release version: $ver"; exit 1; fi
-          if git rev-parse -q --verify "refs/tags/v${ver}" >/dev/null; then echo "v${ver} already released"; exit 0; fi
+          move_major() {
+            newest="$(git tag -l 'v*.*.*' --sort=-v:refname | head -1)"
+            [[ -n "$newest" ]] || return 0
+            target="$(git rev-parse "${newest}^{commit}")"
+            if [[ "$(git rev-parse -q --verify "refs/tags/${MAJOR_TAG}^{commit}" || true)" != "$target" ]]; then
+              git tag -f "$MAJOR_TAG" "$target"
+              git push --force origin "refs/tags/${MAJOR_TAG}"
+            fi
+          }
+          if git rev-parse -q --verify "refs/tags/v${ver}" >/dev/null; then echo "v${ver} already released"; move_major; exit 0; fi
           pkg="$RUNNER_TEMP/pkg"; mkdir -p "$pkg"
           (cd "$pkg" && npm pack "@owlpane/cli@${ver}" --silent >/dev/null && tar xzf ./*.tgz)
           if [[ ! -f "$pkg/package/action/action.yml" ]]; then echo "::notice::@owlpane/cli@${ver} does not ship the action"; exit 0; fi
@@ -48,8 +57,4 @@ jobs:
           git diff --cached --quiet || git commit -m "Release v${ver}"
           git tag -a "v${ver}" -m "v${ver} (@owlpane/cli ${ver})"
           git push origin HEAD:refs/heads/main "refs/tags/v${ver}"
-          newest="$(git tag -l 'v*.*.*' --sort=-v:refname | head -1)"
-          if [[ "$newest" == "v${ver}" ]]; then
-            git tag -fa "$MAJOR_TAG" -m "$MAJOR_TAG -> v${ver}"
-            git push --force origin "refs/tags/${MAJOR_TAG}"
-          fi
+          move_major
