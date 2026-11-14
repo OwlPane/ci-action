@@ -1,0 +1,92 @@
+name: Owlpane CI
+description: Send CI runs, deploys, JUnit test results and coverage to Owlpane's Delivery pages.
+author: Owlpane
+branding:
+  icon: activity
+  color: green
+
+inputs:
+  ingest-key:
+    description: Project ingest key (owl_ing_…). Store it as a repository or organization secret.
+    required: true
+  ingest-url:
+    description: Your workspace's OTLP ingest endpoint, shown on every Delivery setup card in the console.
+    required: true
+  pipeline:
+    description: Pipeline name shown on the CI page. Defaults to the workflow name.
+    required: false
+    default: ${{ github.workflow }}
+  run:
+    description: Command to time and report as one pipeline run. Its exit code becomes the step's exit code.
+    required: false
+  deploy-environment:
+    description: Mark this run as a deploy to this environment (feeds deploy frequency, lead time and change failure rate).
+    required: false
+  junit:
+    description: JUnit XML file to import after the run (feeds the Tests page).
+    required: false
+  coverage:
+    description: Coverage report to import after the run (feeds the Coverage page).
+    required: false
+  coverage-format:
+    description: lcov, cobertura or json-summary.
+    required: false
+    default: lcov
+  cli-version:
+    description: "@owlpane/cli version to run."
+    required: false
+    default: 0.1.11
+
+runs:
+  using: composite
+  steps:
+    - name: Run and report pipeline
+      if: inputs.run != ''
+      shell: bash
+      env:
+        OWLPANE_INGEST_KEY: ${{ inputs.ingest-key }}
+        OWLPANE_INGEST_URL: ${{ inputs.ingest-url }}
+        OWLPANE_PIPELINE: ${{ inputs.pipeline }}
+        OWLPANE_DEPLOY: ${{ inputs.deploy-environment }}
+        OWLPANE_RUN: ${{ inputs.run }}
+        OWLPANE_CLI: "@owlpane/cli@${{ inputs.cli-version }}"
+      run: |
+        set -euo pipefail
+        args=(ci run --pipeline "$OWLPANE_PIPELINE")
+        if [[ -n "$OWLPANE_DEPLOY" ]]; then
+          args+=(--deploy "$OWLPANE_DEPLOY" --commit-time "$(git log -1 --format=%cI 2>/dev/null || true)")
+        fi
+        npx --yes "$OWLPANE_CLI" "${args[@]}" -- bash -c "$OWLPANE_RUN"
+
+    - name: Import test results
+      if: always() && inputs.junit != ''
+      shell: bash
+      env:
+        OWLPANE_INGEST_KEY: ${{ inputs.ingest-key }}
+        OWLPANE_INGEST_URL: ${{ inputs.ingest-url }}
+        OWLPANE_JUNIT: ${{ inputs.junit }}
+        OWLPANE_CLI: "@owlpane/cli@${{ inputs.cli-version }}"
+      run: |
+        set -euo pipefail
+        if [[ -f "$OWLPANE_JUNIT" ]]; then
+          npx --yes "$OWLPANE_CLI" test import junit "$OWLPANE_JUNIT"
+        else
+          echo "::warning::Owlpane: JUnit file $OWLPANE_JUNIT not found, skipping"
+        fi
+
+    - name: Import coverage
+      if: always() && inputs.coverage != ''
+      shell: bash
+      env:
+        OWLPANE_INGEST_KEY: ${{ inputs.ingest-key }}
+        OWLPANE_INGEST_URL: ${{ inputs.ingest-url }}
+        OWLPANE_COVERAGE: ${{ inputs.coverage }}
+        OWLPANE_COVERAGE_FORMAT: ${{ inputs.coverage-format }}
+        OWLPANE_CLI: "@owlpane/cli@${{ inputs.cli-version }}"
+      run: |
+        set -euo pipefail
+        if [[ -f "$OWLPANE_COVERAGE" ]]; then
+          npx --yes "$OWLPANE_CLI" coverage import "$OWLPANE_COVERAGE_FORMAT" "$OWLPANE_COVERAGE"
+        else
+          echo "::warning::Owlpane: coverage file $OWLPANE_COVERAGE not found, skipping"
+        fi
