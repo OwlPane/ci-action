@@ -7,8 +7,15 @@ branding:
 
 inputs:
   ingest-key:
-    description: Project ingest key (owl_ing_…). Store it as a repository or organization secret.
-    required: true
+    description: >-
+      Project ingest key (owl_ing_…), stored as a secret. Leave it out for keyless mode: grant the job
+      `permissions: id-token: write` and trust the repository under Projects & keys, Trusted CI.
+    required: false
+    default: ""
+  project-id:
+    description: Keyless mode only. The project to send to, when more than one project trusts this workflow.
+    required: false
+    default: ""
   ingest-url:
     description: Your workspace's OTLP ingest endpoint, shown on every Delivery setup card in the console.
     required: true
@@ -35,7 +42,7 @@ inputs:
   cli-version:
     description: "@owlpane/cli version to run."
     required: false
-    default: 0.1.11
+    default: 0.1.12
 
 runs:
   using: composite
@@ -46,6 +53,7 @@ runs:
       env:
         OWLPANE_INGEST_KEY: ${{ inputs.ingest-key }}
         OWLPANE_INGEST_URL: ${{ inputs.ingest-url }}
+        OWLPANE_PROJECT_ID: ${{ inputs.project-id }}
         OWLPANE_PIPELINE: ${{ inputs.pipeline }}
         OWLPANE_DEPLOY: ${{ inputs.deploy-environment }}
         OWLPANE_RUN: ${{ inputs.run }}
@@ -64,6 +72,7 @@ runs:
       env:
         OWLPANE_INGEST_KEY: ${{ inputs.ingest-key }}
         OWLPANE_INGEST_URL: ${{ inputs.ingest-url }}
+        OWLPANE_PROJECT_ID: ${{ inputs.project-id }}
         OWLPANE_JUNIT: ${{ inputs.junit }}
         OWLPANE_CLI: "@owlpane/cli@${{ inputs.cli-version }}"
       run: |
@@ -80,6 +89,7 @@ runs:
       env:
         OWLPANE_INGEST_KEY: ${{ inputs.ingest-key }}
         OWLPANE_INGEST_URL: ${{ inputs.ingest-url }}
+        OWLPANE_PROJECT_ID: ${{ inputs.project-id }}
         OWLPANE_COVERAGE: ${{ inputs.coverage }}
         OWLPANE_COVERAGE_FORMAT: ${{ inputs.coverage-format }}
         OWLPANE_CLI: "@owlpane/cli@${{ inputs.cli-version }}"
