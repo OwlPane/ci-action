@@ -42,7 +42,7 @@ inputs:
   cli-version:
     description: "@owlpane/cli version to run."
     required: false
-    default: 0.2.0
+    default: 0.2.1
 
 runs:
   using: composite
